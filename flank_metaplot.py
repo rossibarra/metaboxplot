@@ -450,6 +450,15 @@ def cm_to_bp(cmap, c, direction):
     xs, ys = cmap
     c = np.asarray(c, dtype=np.float64)
     n = len(xs)
+    # Arithmetic such as 0.2 + 0.1 can miss a knot by a few ulps. Snap
+    # only roundoff-sized differences before resolving plateaus or map ends.
+    # Use the map's scale to also handle cancellation near a zero-cM endpoint.
+    insertion = np.searchsorted(ys, c, side="left")
+    lower = ys[np.clip(insertion - 1, 0, n - 1)]
+    upper = ys[np.clip(insertion, 0, n - 1)]
+    nearest = np.where(np.abs(c - lower) <= np.abs(c - upper), lower, upper)
+    tolerance = 8 * np.finfo(np.float64).eps * max(abs(ys[0]), abs(ys[-1]))
+    c = np.where(np.isfinite(c) & (np.abs(c - nearest) <= tolerance), nearest, c)
     if direction == "right":
         k = np.searchsorted(ys, c, side="left")     # ys[k-1] < c <= ys[k]
         beyond = k >= n

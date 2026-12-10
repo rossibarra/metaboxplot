@@ -425,6 +425,34 @@ def test_bp_and_cm_conversion_handles_flat_stretches_gaps_and_map_ends(tmp_path)
     assert np.isnan(fm.cm_to_bp(cmap, [-0.1], "left")).all()
 
 
+@pytest.mark.parametrize("direction,target,expected", [
+    ("right", 0.1 + 0.2, 100.0),
+    ("left", 0.7 - 0.4, 200.0),
+])
+def test_cm_to_bp_resolves_rounded_plateau_bounds(direction, target, expected):
+    cmap = (np.array([0., 100., 200., 300.]), np.array([0., .3, .3, .7]))
+    assert fm.cm_to_bp(cmap, target, direction) == expected
+    np.testing.assert_array_equal(fm.cm_to_bp(cmap, [target], direction), [expected])
+    # A real displacement must not be snapped onto the plateau.
+    assert fm.cm_to_bp(cmap, .3 + 1e-10, "right") > 200
+    assert fm.cm_to_bp(cmap, .3 - 1e-10, "left") < 100
+
+
+@pytest.mark.parametrize("direction,edge,distance,expected", [
+    ("right", 200., .1, (200., 300.)),
+    ("left", 100., .3 - .2, (0., 100.)),
+])
+def test_side_windows_preserve_rounded_map_endpoints(direction, edge, distance, expected):
+    cmap = (np.array([0., 100., 200., 300.]), np.array([0., .1, .2, .3]))
+    empty = np.array([])
+    (lo, hi), _ = fm.side_windows(edge, direction, 0., np.inf,
+                                 np.array([0.]), np.array([distance]), empty, empty,
+                                 cmap=cmap)
+    np.testing.assert_allclose([lo[0], hi[0]], expected, atol=0)
+    target = .3 + 1e-10 if direction == "right" else -1e-10
+    assert np.isnan(fm.cm_to_bp(cmap, target, direction))
+
+
 def test_side_windows_in_cm_clamp_to_edge_inside_a_zero_rate_stretch(tmp_path):
     path = _write_map(tmp_path, [
         ("chr1", 0, 100, 0.0, 1.0),
