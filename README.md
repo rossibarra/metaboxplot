@@ -166,7 +166,7 @@ cM_end  […]`, as produced by [FineMap](https://github.com/rossibarra/finemap)
 | `--ylabel TEXT` | Y-axis label per series (repeat per series). |
 | `--plot_color COLOR [COLOR …]` | Box colour per series, in command-line order (default blue, red). |
 | `--gene_color COLOR` | Colour of the bottom gene-count bars (default black). |
-| `--legend-loc LOC` | Legend position: `best`, `upper right` (default), `upper left`, `lower left`, `lower right`, `right`, `center left`, `center right`, `lower center`, `upper center`, `center`, or `none` to hide it. |
+| `--legend-loc LOC` | Legend position: `below` (default; under the plot, clear of the data), or inside the plot at `best`, `upper right`, `upper left`, `lower left`, `lower right`, `right`, `center left`, `center right`, `lower center`, `upper center`, `center`; `none` hides it. |
 | `--flank-bp N` | bp upstream and downstream of each gene profiled in the flanks (default 5000). |
 | `--win N` | Window/bin size in bp for flanks and body bins (default 500); with `--map`, body bins only. |
 | `--body-bins N` | Number of `--win` bins profiled inward from each of TSS and TTS (default 3); the interior past the gene midpoint is not sampled. |

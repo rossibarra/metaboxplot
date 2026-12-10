@@ -146,12 +146,13 @@ def parse_args():
                    help="Box colour(s) per series, in command-line order. Default blue, red.")
     p.add_argument("--gene_color", default="black", metavar="COLOR",
                    help="Colour of the bottom gene-count bars (default black).")
-    p.add_argument("--legend-loc", default="upper right",
-                   choices=["best", "upper right", "upper left", "lower left",
+    p.add_argument("--legend-loc", default="below",
+                   choices=["below", "best", "upper right", "upper left", "lower left",
                             "lower right", "right", "center left", "center right",
                             "lower center", "upper center", "center", "none"],
-                   help="Legend position (matplotlib loc), or 'none' to hide it "
-                        "(default 'upper right').")
+                   help="Legend position: 'below' puts it under the plot, clear of the "
+                        "data (default); any other value is a matplotlib loc inside the "
+                        "plot; 'none' hides it.")
     p.add_argument("--flank-bp", type=int, default=None,
                    help="Number of bp upstream and downstream of each gene to profile "
                         "in the linear flanks (default 5000). Not used with --map.")
@@ -817,7 +818,7 @@ def main():
            for t in tracks]
     leg += [Patch(facecolor="#ececec", edgecolor="0.6", label="gene body (TSS–TTS)"),
             Patch(facecolor="#c8c8c8", edgecolor="0.6", label="gene interior (not sampled)")]
-    if args.legend_loc != "none":
+    if args.legend_loc not in ("none", "below"):
         legend = ax.legend(handles=leg, loc=args.legend_loc, fontsize=7, framealpha=0.92,
                            title="boxes = mean ± 1 SE", title_fontsize=7)
         legend.get_frame().set_edgecolor("none")
@@ -848,22 +849,41 @@ def main():
     xticks, xlabels = [], []
     for i in range(nbox - 1, -1, -1):
         xticks.append(L["box_left"][i]); xlabels.append(dist_fmt(box_d[i]))
-    xticks += [L["flank_up"][-1], L["x_tss"], L["x_tts"], L["flank_dn"][-1]]
-    xlabels += [f"-{dist_fmt(flank_extent)}", "TSS", "TTS", f"+{dist_fmt(flank_extent)}"]
+    xticks += [L["flank_up"][-1], L["flank_dn"][-1]]
+    xlabels += [f"-{dist_fmt(flank_extent)}", f"+{dist_fmt(flank_extent)}"]
     for i, dist in enumerate(box_d):
         xticks.append(L["box_right"][i]); xlabels.append(dist_fmt(dist))
-    ax_c.set_xticks(xticks); ax_c.set_xticklabels(xlabels, fontsize=8, rotation=40, ha="right")
     box_note = (f"; far-field boxes at {' / '.join(dist_fmt(d) for d in box_d)}" if nbox else "")
+    ax_c.set_xticks(xticks); ax_c.set_xticklabels(xlabels, fontsize=8, rotation=40, ha="right")
     if use_cm:
         ax_c.set_xlabel("Genetic distance from gene edge: 5' / upstream (left), 3' / downstream "
-                        f"(right). {cm(fwin)} windows to ±{cm(flank_extent)}{box_note}; "
+                        f"(right).\n{cm(fwin)} windows to ±{cm(flank_extent)}{box_note}; "
                         f"gene-body bins {kb(win)}")
     else:
-        ax_c.set_xlabel("Distance from gene edge: 5' / upstream (left), 3' / downstream (right). "
+        ax_c.set_xlabel("Distance from gene edge: 5' / upstream (left), 3' / downstream (right).\n"
                         f"{kb(win)} windows to ±{kb(flank_extent)}{box_note}")
     ax.set_xlim(-0.7, L["xmax"] + 0.7)
+    # TSS / TTS are labelled along the top edge so they never collide with the
+    # distance labels below, however few flank windows there are.
+    top = ax.secondary_xaxis("top")
+    top.set_xticks([L["x_tss"], L["x_tts"]])
+    top.set_xticklabels(["TSS", "TTS"], fontsize=8)
+    top.tick_params(length=3, pad=1)
 
-    fig.savefig(args.output, bbox_inches="tight")
+    extra = []
+    if args.legend_loc == "below":
+        # Place the legend under the x-axis label, centred on the plot.
+        fig.canvas.draw()
+        inv = fig.transFigure.inverted()
+        bottom = ax_c.get_tightbbox(fig.canvas.get_renderer()).transformed(inv).y0
+        p0 = ax.get_position()
+        legend = fig.legend(handles=leg, loc="upper center", ncol=len(leg),
+                            bbox_to_anchor=((p0.x0 + p0.x1) / 2, bottom - 0.01),
+                            fontsize=7, frameon=False,
+                            title="boxes = mean ± 1 SE", title_fontsize=7)
+        extra.append(legend)
+
+    fig.savefig(args.output, bbox_inches="tight", bbox_extra_artists=extra)
     plt.close(fig)
     print(f"Wrote {args.output}", file=sys.stderr)
     return 0
